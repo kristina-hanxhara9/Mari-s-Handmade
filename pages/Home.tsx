@@ -104,6 +104,9 @@ export const Home = () => {
   const storyRef = useRef<HTMLDivElement>(null);
   const featuredRef = useRef<HTMLDivElement>(null);
   const reviewRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
+  const heroTextRef = useRef<HTMLDivElement>(null);
+  const heroImageRef = useRef<HTMLDivElement>(null);
 
   const [currentReview, setCurrentReview] = useState(0);
 
@@ -115,43 +118,60 @@ export const Home = () => {
   }, []);
 
   useEffect(() => {
-    const tl = gsap.timeline();
-    
-    tl.fromTo(
-      titleRef.current,
-      { y: 80, opacity: 0 },
-      { y: 0, opacity: 1, duration: 1.8, ease: 'power3.out', delay: 0.2 }
-    );
+    const mm = gsap.matchMedia();
 
-    gsap.fromTo(
-      storyRef.current,
-      { opacity: 0, y: 60 },
-      {
-        opacity: 1,
-        y: 0,
-        duration: 1.2,
-        scrollTrigger: {
-          trigger: storyRef.current,
-          start: 'top 85%',
-        },
-      }
-    );
+    // Gentle version for people who ask for less motion: just the hero title fade.
+    mm.add('(prefers-reduced-motion: reduce)', () => {
+      gsap.fromTo(titleRef.current, { opacity: 0 }, { opacity: 1, duration: 1 });
+    });
 
-    const cards = gsap.utils.toArray('.featured-card');
-    gsap.fromTo(
-      cards,
-      { y: 60, opacity: 0 },
-      {
-        y: 0,
-        opacity: 1,
-        duration: 1,
-        stagger: 0.2,
-        scrollTrigger: {
-          trigger: featuredRef.current,
-          start: 'top 80%',
-        },
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      gsap.fromTo(
+        titleRef.current,
+        { y: 80, opacity: 0 },
+        { y: 0, opacity: 1, duration: 1.8, ease: 'power3.out', delay: 0.2 }
+      );
+
+      // Hero parallax: the text drifts up and fades, the framed picture moves slower.
+      const heroScroll = { trigger: heroRef.current, start: 'top top', end: 'bottom top', scrub: true };
+      gsap.to(heroTextRef.current, { yPercent: -18, opacity: 0.2, ease: 'none', scrollTrigger: heroScroll });
+      gsap.to(heroImageRef.current, { yPercent: 12, rotate: 1.5, ease: 'none', scrollTrigger: { ...heroScroll } });
+
+      // Story: picture and text slide in from opposite sides.
+      const story = storyRef.current;
+      if (story) {
+        const [pic, text] = Array.from(story.children) as HTMLElement[];
+        const storyScroll = { trigger: story, start: 'top 85%' };
+        gsap.fromTo(pic, { opacity: 0, x: -60, scale: 0.95 }, { opacity: 1, x: 0, scale: 1, duration: 1.3, ease: 'power3.out', scrollTrigger: storyScroll });
+        gsap.fromTo(text, { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: 1.3, ease: 'power3.out', delay: 0.15, scrollTrigger: { ...storyScroll } });
+        gsap.to(pic, { yPercent: -8, ease: 'none', scrollTrigger: { trigger: story, start: 'top bottom', end: 'bottom top', scrub: true } });
       }
-    );
+
+      // Signature pieces rise in one after another.
+      gsap.fromTo(
+        gsap.utils.toArray('.featured-card'),
+        { y: 70, opacity: 0 },
+        { y: 0, opacity: 1, duration: 1, ease: 'power3.out', stagger: 0.15, scrollTrigger: { trigger: featuredRef.current, start: 'top 80%' } }
+      );
+
+      // Headings and blocks marked .reveal fade up as they come into view.
+      gsap.utils.toArray<HTMLElement>('.reveal').forEach((el) => {
+        gsap.fromTo(el, { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: 1.1, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } });
+      });
+
+      // Seasonal cards pop in row by row with a little lift.
+      gsap.set('.seasonal-card', { y: 60, opacity: 0, scale: 0.96 });
+      ScrollTrigger.batch('.seasonal-card', {
+        start: 'top 90%',
+        once: true,
+        onEnter: (batch) => gsap.to(batch, { y: 0, opacity: 1, scale: 1, duration: 0.9, ease: 'back.out(1.4)', stagger: 0.12 }),
+      });
+
+      // The video frame zooms gently into place.
+      gsap.fromTo('.reveal-zoom', { scale: 0.88, opacity: 0 }, { scale: 1, opacity: 1, duration: 1.4, ease: 'power3.out', scrollTrigger: { trigger: '.reveal-zoom', start: 'top 85%' } });
+    });
+
+    return () => mm.revert();
   }, []);
 
   // Products ticked "Featured" in the admin; falls back to the newest ones.
@@ -161,10 +181,10 @@ export const Home = () => {
   return (
     <div className="w-full">
       {/* 1. HERO SECTION - Now with transparent background to show the global photo */}
-      <header className="relative md:min-h-screen flex items-center overflow-hidden z-20 pt-24 pb-10 md:pt-32 md:pb-0">
+      <header ref={heroRef} className="relative md:min-h-screen flex items-center overflow-hidden z-20 pt-24 pb-10 md:pt-32 md:pb-0">
         <div className="max-w-7xl mx-auto px-6 w-full flex flex-row items-center gap-4 md:gap-10">
         <div className="relative flex-[54] md:flex-1 min-w-0 h-full flex flex-col justify-center z-10">
-          <div className="relative space-y-4 sm:space-y-6 lg:space-y-10 max-w-xl">
+          <div ref={heroTextRef} className="relative space-y-4 sm:space-y-6 lg:space-y-10 max-w-xl">
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -212,19 +232,29 @@ export const Home = () => {
         </div>
         
         <div className="flex-[46] md:flex-1 min-w-0 relative z-10 flex justify-center">
-          <div className="marble-halo w-full md:max-w-[350px] lg:max-w-[480px]">
-            <motion.div 
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
+          {/* Hero picture in the same cameo frame and bow as the seasonal cards */}
+          <div ref={heroImageRef} className="w-full max-w-[220px] sm:max-w-[280px] md:max-w-[300px] lg:max-w-[380px]">
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 1.5, ease: "easeOut" }}
-              className="w-full max-w-2xl aspect-[3/5] sm:aspect-[4/5] arch-top overflow-hidden shadow-2xl md:shadow-[0_25px_60px_-20px_rgba(0,0,0,0.2)] relative bg-white"
+              className="group relative pt-3"
             >
-              <img
-                src={siteConfig.heroForeground}
-                alt="Luxury Candle Presentation"
-                fetchPriority="high"
-                className="w-full h-full object-cover"
-              />
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 z-10 transition-transform duration-500 group-hover:-translate-y-0.5">
+                <Bow color="#F7EFE6" />
+              </div>
+              <FramedPicture
+                frame="cameo"
+                className="w-full aspect-[3/4] sm:aspect-[4/5] transition-transform duration-500 group-hover:-translate-y-1"
+                pictureClassName="!overflow-hidden bg-[#F6EEEA]"
+              >
+                <img
+                  src={siteConfig.heroForeground}
+                  alt="Luxury Candle Presentation"
+                  fetchPriority="high"
+                  className="w-full h-full object-cover transition-transform duration-[1.5s] group-hover:scale-105"
+                />
+              </FramedPicture>
             </motion.div>
           </div>
         </div>
@@ -265,7 +295,7 @@ export const Home = () => {
           paddingClass="pt-8 pb-6 md:pt-12 md:pb-10"
         >
           <div ref={featuredRef} className="max-w-7xl mx-auto relative">
-            <div className="flex flex-col md:flex-row justify-between items-center md:items-end mb-16 gap-4 text-center md:text-left">
+            <div className="reveal flex flex-col md:flex-row justify-between items-center md:items-end mb-16 gap-4 text-center md:text-left">
               <div className="w-full md:w-auto">
                 <span className="font-serif italic text-mari-gold text-base md:text-lg tracking-wide block mb-3">Editor's Choice</span>
                 <h2 className="text-4xl md:text-7xl font-display font-normal text-mari-ink">
@@ -328,7 +358,7 @@ export const Home = () => {
         {/* SEASONAL COLLECTIONS */}
         <Section variant="transparent" className="overflow-hidden" paddingClass="pt-10 pb-20 md:pt-14 md:pb-[100px]">
           <div>
-            <div className="text-center mb-12 md:mb-16">
+            <div className="reveal text-center mb-12 md:mb-16">
               <div className="flex items-center justify-center gap-4 mb-4">
                 <span className="w-10 md:w-16 h-px bg-mari-gold/50" />
                 <span className="text-[10px] md:text-xs font-bold uppercase tracking-[0.45em] text-mari-gold">Candle Collection</span>
@@ -340,7 +370,7 @@ export const Home = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10 md:gap-y-12">
               {seasonalCollections.map(({ title, tag, blurb, icon: Icon, image, wall, focus, bow }) => (
-                <Link key={tag} to="/shop" className="group relative block pt-3" aria-label={`Shop the ${title} collection`}>
+                <Link key={tag} to="/shop" className="seasonal-card group relative block pt-3" aria-label={`Shop the ${title} collection`}>
                   <div className="absolute top-0 left-1/2 -translate-x-1/2 z-10 transition-transform duration-500 group-hover:-translate-y-0.5">
                     <Bow color={bow} />
                   </div>
@@ -382,14 +412,14 @@ export const Home = () => {
         {/* 4. ABOUT SECTION - Back to Photo Background */}
         <Section variant="transparent" className="overflow-hidden">
           <div className="grid md:grid-cols-2 gap-12 md:gap-16 items-center">
-              <div className="space-y-6 md:space-y-8 text-center md:text-left">
+              <div className="reveal space-y-6 md:space-y-8 text-center md:text-left">
                   <span className="text-mari-gold font-bold tracking-[0.4em] text-[10px] uppercase">Behind the Flame</span>
                   <h2 className="text-5xl md:text-8xl font-display font-normal text-mari-ink">Hi, I'm <span className="italic font-light text-mari-teal">Mari.</span></h2>
                   <p className="text-lg md:text-xl text-gray-600 font-light italic leading-relaxed">
                       "I believe that a candle shouldn't just smell good. It should be an object of beauty that commands a room."
                   </p>
               </div>
-              <div className="relative flex justify-center md:justify-end">
+              <div className="reveal-zoom relative flex justify-center md:justify-end">
                   <div className="relative p-[3px] md:p-[4px] rounded-2xl" style={{ background: 'linear-gradient(135deg, rgba(74,144,164,0.4), rgba(74,144,164,0.2), rgba(74,144,164,0.3))' }}>
                       <div className="relative aspect-video w-full max-w-xl md:max-w-2xl overflow-hidden rounded-2xl shadow-xl bg-[#EFE4DE]">
                           <LazyVideo
@@ -406,11 +436,11 @@ export const Home = () => {
         {/* 5. REVIEWS, laid out like "Behind the Flame" */}
         <Section variant="transparent" className="overflow-hidden">
           <div className="grid md:grid-cols-2 gap-10 md:gap-16 items-center">
-            <div className="space-y-6 md:space-y-8 text-center md:text-left">
+            <div className="reveal space-y-6 md:space-y-8 text-center md:text-left">
               <span className="text-mari-gold font-bold tracking-[0.4em] text-[10px] uppercase">Kind Words</span>
               <h2 className="text-5xl md:text-8xl font-display font-normal text-mari-ink">From our <span className="italic font-light text-mari-teal">customers.</span></h2>
             </div>
-            <div ref={reviewRef} className="relative isolate text-center md:text-left">
+            <div ref={reviewRef} className="reveal relative isolate text-center md:text-left">
               <CandleGlow />
               <AnimatePresence mode="wait">
                 <motion.div
