@@ -233,7 +233,7 @@ export const Home = () => {
         
         <div className="flex-[46] md:flex-1 min-w-0 relative z-10 flex justify-center">
           {/* Hero picture in the same cameo frame and bow as the seasonal cards */}
-          <div ref={heroImageRef} className="w-full max-w-[220px] sm:max-w-[280px] md:max-w-[300px] lg:max-w-[380px]">
+          <div ref={heroImageRef} className="w-full max-w-[220px] sm:max-w-[280px] md:max-w-[340px] lg:max-w-[440px]">
             <motion.div
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
